@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A7K Battle Zone Tournament Manager</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#08050d;color:#fff}
+.app{max-width:1200px;margin:auto;padding:18px}.hero{background:linear-gradient(135deg,#25103b,#0d0913);border:1px solid #8d4bd0;border-radius:22px;padding:24px;text-align:center}
+.hero h1{margin:0;font-size:34px;letter-spacing:3px}.hero p{color:#cbb8dc}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.btn{border:0;border-radius:10px;padding:12px 16px;font-weight:800;background:#8b45d0;color:#fff;cursor:pointer}.btn.secondary{background:#24182e}.btn.green{background:#167a52}
+.panel{background:#120b19;border:1px solid #3d2850;border-radius:16px;padding:14px;margin-bottom:14px}
+input{background:#0b0710;color:white;border:1px solid #65457d;border-radius:7px;padding:9px;width:100%}
+.settings{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:1000px}th,td{border-bottom:1px solid #34223f;padding:9px;text-align:center}th{background:#29143c;color:#ddc8ec}td input{width:65px;text-align:center}.team{width:150px!important;text-align:left}
+.rank{font-size:20px;font-weight:900}.total{font-size:20px;font-weight:900}.hidden{display:none}
+.result{display:none}.result.show{display:block}.resulthead{text-align:center;padding:20px}.resulthead h2{font-size:30px;margin:0}.resulthead p{color:#cbb8dc}
+.resulttable{width:100%;border-collapse:collapse}.resulttable th,.resulttable td{border:1px solid #493157;padding:12px}.resulttable th{background:#7b3fc6}
+.note{color:#a996b2;font-size:12px}
+@media(max-width:700px){.settings{grid-template-columns:1fr}.hero h1{font-size:25px}}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="hero"><h1 id="brand">A7K BATTLE ZONE</h1><p>FREE FIRE • ESPORTS TOURNAMENT MANAGER</p></div>
+
+<div class="panel">
+<div class="settings">
+<div><label>Tournament Name</label><input id="tname" value="A7K BATTLE ZONE"></div>
+<div><label>Round / Match</label><input id="round" value="Grand Final"></div>
+<div><label>Date</label><input id="date"></div>
+</div>
+<div class="controls">
+<button class="btn" onclick="addMatch()">＋ ADD MATCH</button>
+<button class="btn secondary" onclick="addTeam()">＋ ADD TEAM</button>
+<button class="btn secondary" onclick="resetAll()">↻ RESET</button>
+<button class="btn green" onclick="finish()">🏆 FINISH & GENERATE RESULT</button>
+</div>
+<div class="note">Scoring: 1st=12 • 2nd=9 • 3rd=8 • 4th=7 • 5th=6 • 6th=5 • 7th=4 • 8th=3 • 9th=2 • 10th=1 • 11th/12th=0 • 1 Kill=1 Point</div>
+</div>
+
+<div class="panel tablewrap">
+<table><thead id="thead"></thead><tbody id="tbody"></tbody></table>
+</div>
+
+<div class="panel result" id="result">
+<div class="resulthead"><h2 id="rtitle">A7K BATTLE ZONE</h2><p id="rsub"></p></div>
+<table class="resulttable"><thead><tr><th>RANK</th><th>TEAM</th><th>KILLS</th><th>PLACEMENT PTS</th><th>TOTAL</th></tr></thead><tbody id="rbody"></tbody></table>
+<p class="note" style="text-align:center">Official tournament result • A7K Battle Zone</p>
+<div class="controls"><button class="btn" onclick="downloadPNG()">⬇ DOWNLOAD RESULT PNG</button><button class="btn secondary" onclick="window.print()">🖨 PRINT / SAVE PDF</button></div>
+</div>
+</div>
+
+<script>
+const pp={1:12,2:9,3:8,4:7,5:6,6:5,7:4,8:3,9:2,10:1,11:0,12:0};
+let matches=1;
+let teams=Array.from({length:12},(_,i)=>({name:"Team "+(i+1),data:[{p:"",k:""}]}));
+document.getElementById("date").value=new Date().toLocaleDateString();
+
+function addMatch(){if(matches>=10)return alert("Maximum 10 matches.");matches++;teams.forEach(t=>t.data.push({p:"",k:""}));render()}
+function addTeam(){if(teams.length>=30)return alert("Maximum 30 teams.");teams.push({name:"Team "+(teams.length+1),data:Array.from({length:matches},()=>({p:"",k:""}))});render()}
+function resetAll(){if(confirm("Reset all scores?")){teams.forEach(t=>t.data.forEach(x=>{x.p="";x.k=""}));render()}}
+function score(t){let kills=0,place=0; t.data.forEach(x=>{kills+=+x.k||0;place+=pp[+x.p]||0});return {kills,place,total:kills+place}}
+function render(){
+ let h="<tr><th>RANK</th><th>TEAM</th>";
+ for(let m=1;m<=matches;m++)h+=`<th>M${m}<br><small>PLACE / KILLS</small></th>`;
+ h+="<th>TOTAL</th></tr>";thead.innerHTML=h;
+ let sorted=[...teams].sort((a,b)=>score(b).total-score(a).total);
+ tbody.innerHTML=sorted.map((t,i)=>`<tr><td class="rank">${i+1}</td><td><input class="team" value="${esc(t.name)}" onchange="teams[${teams.indexOf(t)}].name=this.value"></td>`+
+ t.data.map((x,j)=>`<td><input type="number" min="1" max="12" placeholder="Place" value="${x.p}" onchange="teams[${teams.indexOf(t)}].data[${j}].p=this.value;render()"><br><input type="number" min="0" placeholder="Kills" value="${x.k}" onchange="teams[${teams.indexOf(t)}].data[${j}].k=this.value;render()"></td>`).join("")+
+ `<td class="total">${score(t).total}</td></tr>`).join("");
+}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
+function finish(){
+ let sorted=[...teams].sort((a,b)=>score(b).total-score(a).total);
+ let title=document.getElementById("tname").value||"A7K BATTLE ZONE";
+ rtitle.textContent=title.toUpperCase();rsub.textContent=(document.getElementById("round").value||"Final")+" • "+document.getElementById("date").value;
+ rbody.innerHTML=sorted.map((t,i)=>{let s=score(t);return `<tr><td>${i+1}</td><td><b>${esc(t.name)}</b></td><td>${s.kills}</td><td>${s.place}</td><td><b>${s.total}</b></td></tr>`}).join("");
+ result.classList.add("show");result.scrollIntoView({behavior:"smooth"});
+}
+function downloadPNG(){
+ const rows=[...rbody.querySelectorAll("tr")];
+ const title=rtitle.textContent, sub=rsub.textContent;
+ const W=1200,H=180+rows.length*62+100;
+ const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+ x.fillStyle="#0b0710";x.fillRect(0,0,W,H);x.fillStyle="#241039";x.fillRect(30,25,W-60,115);
+ x.fillStyle="#fff";x.font="bold 42px Arial";x.textAlign="center";x.fillText(title,W/2,75);
+ x.font="20px Arial";x.fillStyle="#cbb8dc";x.fillText(sub,W/2,108);
+ let y=165;x.fillStyle="#7b3fc6";x.fillRect(40,y,W-80,48);x.fillStyle="#fff";x.font="bold 19px Arial";
+ ["RANK","TEAM","KILLS","PLACEMENT PTS","TOTAL"].forEach((v,i)=>x.fillText(v,[100,430,700,900,1090][i],y+31));
+ y+=48; x.font="bold 19px Arial";
+ rows.forEach((r,i)=>{x.fillStyle=i%2?"#130b1c":"#1b1025";x.fillRect(40,y,W-80,62);x.fillStyle="#fff";let cells=[...r.children].map(z=>z.innerText);[100,430,700,900,1090].forEach((px,j)=>x.fillText(cells[j],px,y+39));y+=62});
+ x.fillStyle="#a996b2";x.font="16px Arial";x.textAlign="center";x.fillText("A7K Battle Zone • Official Tournament Result",W/2,H-28);
+ let a=document.createElement("a");a.download="A7K-Battle-Zone-Result.png";a.href=c.toDataURL("image/png");a.click();
+}
+render();
+</script>
+</body>
+</html>
